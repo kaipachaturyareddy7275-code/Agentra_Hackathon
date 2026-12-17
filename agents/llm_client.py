@@ -58,9 +58,14 @@ def generate_text(
         raise RuntimeError("Groq API request timed out") from error
 
     try:
-        content = result["choices"][0]["message"]["content"]
+        choice = result["choices"][0]
+        content = choice["message"]["content"]
+        finish_reason = choice.get("finish_reason")
     except (KeyError, IndexError, TypeError) as error:
         raise RuntimeError("Groq API returned an unexpected response format") from error
+
+    if finish_reason == "length":
+        raise RuntimeError("Groq response reached the output token limit and may be truncated")
 
     if not isinstance(content, str) or not content.strip():
         raise RuntimeError("Groq API returned an empty response")
