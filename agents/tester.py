@@ -768,7 +768,7 @@ PROPOSAL:
                     temperature=0.1,
                     max_tokens=700,
                     timeout=240,
-                    json_mode=true
+                    json_mode=True
                 )
             }
 
