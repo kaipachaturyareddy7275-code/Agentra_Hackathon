@@ -2,7 +2,7 @@
 import json
 import os
 import re
-import urllib.request
+from agents.llm_client import generate_text
 
 
 class TesterAgent:
@@ -14,12 +14,7 @@ class TesterAgent:
 
         self.model = os.getenv(
             "AGENTRA_MODEL",
-            "qwen2.5:3b"
-        )
-
-        self.api_url = os.getenv(
-            "OLLAMA_URL",
-            "http://localhost:11434/api/generate"
+            "openai/gpt-oss-20b"
         )
 
         self.required_checks = {
@@ -766,37 +761,16 @@ PROPOSAL:
 
 {solution}
 """
-
-            payload = {
-                "model": self.model,
-                "prompt": prompt,
-                "stream": False,
-                "keep_alive": "10m",
-                "format": "json",
-                "options": {
-                    "temperature": 0.1,
-                    "num_ctx": 8192,
-                    "num_predict": 700
-                }
-            }
-
-            request = urllib.request.Request(
-                self.api_url,
-                data=json.dumps(payload).encode("utf-8"),
-                headers={
-                    "Content-Type": "application/json"
-                },
-                method="POST"
-            )
-
-            with urllib.request.urlopen(
-                request,
-                timeout=240
-            ) as response:
-
-                result = json.loads(
-                    response.read().decode("utf-8")
+            result = {
+                "response": generate_text(
+                    prompt=prompt,
+                    model=self.model,
+                    temperature=0.1,
+                    max_tokens=700,
+                    timeout=240,
+                    json_mode=true
                 )
+            }
 
             ai_result = json.loads(
                 result.get("response", "{}")
