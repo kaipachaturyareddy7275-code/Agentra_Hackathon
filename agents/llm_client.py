@@ -28,7 +28,7 @@ def generate_text(
         "model": model,
         "messages": [{"role": "user", "content": prompt}],
         "temperature": temperature,
-        "max_tokens": max_tokens
+        "max_completion_tokens": max_tokens
     }
 
     if json_mode:
