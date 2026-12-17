@@ -366,7 +366,7 @@ Return the complete proposal.
                     temperature=0.1,
                     max_tokens=5000 if feedback is not None else 1800,
                     timeout=900,
-                    json_mode=false
+                    json_mode=False
                 )
             }
 
