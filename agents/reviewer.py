@@ -1,7 +1,7 @@
 
 import json
 import os
-import urllib.request
+from agents.llm_client import generate_text
 
 
 class ReviewerAgent:
@@ -13,12 +13,7 @@ class ReviewerAgent:
 
         self.model = os.getenv(
             "AGENTRA_MODEL",
-            "qwen2.5:3b"
-        )
-
-        self.api_url = os.getenv(
-            "OLLAMA_URL",
-            "http://localhost:11434/api/generate"
+            "openai/gpt-oss-20b"
         )
 
     def execute(self, solution, force_rejection=False):
@@ -94,35 +89,16 @@ For rejection:
 - review must explain important shortcomings.
 - feedback must explain exactly what Developer should fix.
 """
-
-            payload = {
-                "model": self.model,
-                "prompt": prompt,
-                "stream": False,
-                "keep_alive": "10m",
-                "format": "json",
-                "options": {
-                    "temperature": 0.1,
-                    "num_ctx": 4096,
-                    "num_predict": 350
-                }
-            }
-
-            request = urllib.request.Request(
-                self.api_url,
-                data=json.dumps(payload).encode("utf-8"),
-                headers={"Content-Type": "application/json"},
-                method="POST"
-            )
-
-            with urllib.request.urlopen(
-                request,
-                timeout=180
-            ) as response:
-
-                result = json.loads(
-                    response.read().decode("utf-8")
+            result = {
+                "response": generate_text(
+                    prompt=prompt,
+                    model=self.model,
+                    temperature=0.1,
+                    max_tokens=350,
+                    timeout=180,
+                    json_mode=true
                 )
+            }
 
             ai_response = json.loads(
                 result.get("response", "{}")
