@@ -358,7 +358,7 @@ OUTPUT FORMAT:
 Return the complete proposal.
 """
 
-            # 4. Send request to Ollama
+            # 4. Send request to Groq
             result = {
                 "response": generate_text(
                     prompt=prompt,
