@@ -71,7 +71,7 @@ RULES:
                     temperature=0.2,
                     max_tokens=550,
                     timeout=180,
-                    json_mode=false
+                    json_mode=False
                 )
             }
 
