@@ -1,7 +1,7 @@
 
 import json
 import os
-import urllib.request
+from agents.llm_client import generate_text
 
 
 class DeveloperAgent:
@@ -13,12 +13,7 @@ class DeveloperAgent:
 
         self.model = os.getenv(
             "AGENTRA_MODEL",
-            "qwen2.5:3b"
-        )
-
-        self.api_url = os.getenv(
-            "OLLAMA_URL",
-            "http://localhost:11434/api/generate"
+            "openai/gpt-oss-20b"
         )
 
         self.previous_solution = None
@@ -364,37 +359,16 @@ Return the complete proposal.
 """
 
             # 4. Send request to Ollama
-            
-            payload = {
-                "model": self.model,
-                "prompt": prompt,
-                "stream": False,
-                "keep_alive": "10m",
-                "options": {
-                    "temperature": 0.1,
-                    "num_ctx": 8192,
-                    "num_predict": 5000 if feedback is not None else 1800
-                }
-            }
-
-
-            request = urllib.request.Request(
-                self.api_url,
-                data=json.dumps(payload).encode("utf-8"),
-                headers={
-                    "Content-Type": "application/json"
-                },
-                method="POST"
-            )
-
-            with urllib.request.urlopen(
-                request,
-                timeout=900
-            ) as response:
-
-                result = json.loads(
-                    response.read().decode("utf-8")
+            result = {
+                "response": generate_text(
+                    prompt=prompt,
+                    model=self.model,
+                    temperature=0.1,
+                    max_tokens=5000 if feedback is not None else 1800,
+                    timeout=900,
+                    json_mode=false
                 )
+            }
 
             solution = result.get(
                 "response", ""
