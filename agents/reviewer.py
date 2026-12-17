@@ -96,7 +96,7 @@ For rejection:
                     temperature=0.1,
                     max_tokens=350,
                     timeout=180,
-                    json_mode=true
+                    json_mode=True
                 )
             }
 
