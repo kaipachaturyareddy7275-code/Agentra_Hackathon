@@ -39,6 +39,7 @@ def validate_technology_stack(solution):
     forbidden = []
 
     negative_patterns = [
+        r"\bdo not replace\b",
         r"\bdo not use\b",
         r"\bmust not use\b",
         r"\bshould not use\b",
@@ -70,7 +71,7 @@ def validate_technology_stack(solution):
         r"\bnot approved\b"
     ]
 
-    clauses = re.split(r"[.!?;\n]+", text)
+    clauses = re.split(r"[.!?;]+", text)
 
     for technology in FORBIDDEN_TECHNOLOGIES:
 

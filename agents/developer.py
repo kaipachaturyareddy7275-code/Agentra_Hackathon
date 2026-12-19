@@ -2,6 +2,7 @@
 import os
 from agents.llm_client import generate_text
 from agents.stack_validator import validate_technology_stack
+import re
 
 
 class DeveloperAgent:
@@ -64,7 +65,15 @@ class DeveloperAgent:
 
             # 3. Prepare compact context
 
-            original_context = findings[:3000]
+            forbidden_names = (
+                r"\b(?:Express|PostgreSQL|Sequelize|MongoDB|Mongoose|Joi)\b"
+            )
+
+            original_context = "\n".join(
+                line
+                for line in findings[:3000].splitlines()
+                if not re.search(forbidden_names, line, re.IGNORECASE)
+            )
 
             revision_feedback = (
                 feedback[:2000]
@@ -330,7 +339,7 @@ Return the complete proposal.
                 prompt=prompt,
                 model=self.model,
                 temperature=0.1,
-                max_tokens=4096,
+                max_tokens=6144,
                 timeout=900,
                 json_mode=False,
                 reasoning_effort="low"
