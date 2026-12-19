@@ -1,4 +1,4 @@
-
+﻿
 import json
 import os
 import re
@@ -64,7 +64,7 @@ class TesterAgent:
         )
 
         heading = re.sub(
-            r"^\s*\d+[\.\)]\s*",
+            r"^\s*\d+(?:\.\d+)*[.)]?\s*",
             "",
             heading
         )
@@ -1168,3 +1168,4 @@ PROPOSAL:
                 "evaluation_type": "proposal_evaluation",
                 "model": self.model
             }
+
