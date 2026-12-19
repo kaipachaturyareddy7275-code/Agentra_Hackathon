@@ -8,6 +8,7 @@ When a proposal does not meet the required quality standards, AGENTRA sends stru
 
 The goal is to demonstrate intelligent collaboration between AI agents through coordinated workflows, automated evaluation, feedback-driven revisions, and reliability monitoring.
 
+Demonstration : https://drive.google.com/file/d/1JGuPw_pA9m_D4iIdV51vNuaqwf6aggvb/view?usp=sharing 
 ---
 
 ## Live Deployment
