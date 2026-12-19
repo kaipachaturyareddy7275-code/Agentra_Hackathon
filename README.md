@@ -58,6 +58,7 @@ AGENTRA follows a coordinated multi-agent architecture in which each agent perfo
 
 <img width="1536" height="1024" alt="AGENTRA Multi-Agent Workflow Architecture" src="https://github.com/user-attachments/assets/35fbbda6-0d7a-41e4-8093-2d51678be216" />
 
+
 <img width="2300" height="1504" alt="mermaid-diagram" src="https://github.com/user-attachments/assets/62bc457f-d0a7-46f4-b63f-f7e9693490a4" />
 
 
