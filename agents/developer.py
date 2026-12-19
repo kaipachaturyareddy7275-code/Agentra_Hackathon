@@ -1,7 +1,7 @@
 
-import json
 import os
 from agents.llm_client import generate_text
+from agents.stack_validator import validate_technology_stack
 
 
 class DeveloperAgent:
@@ -19,8 +19,6 @@ class DeveloperAgent:
         self.previous_solution = None
 
     def reset(self):
-        """Clear workflow-specific proposal history."""
-
         self.previous_solution = None
         self.status = "ready"
 
@@ -33,26 +31,18 @@ class DeveloperAgent:
             # 1. Validate research
 
             if not isinstance(research, dict):
-                raise ValueError(
-                    "Research must be a dictionary"
-                )
+                raise ValueError("Research must be a dictionary")
 
             findings = research.get("findings", "")
 
-            if (
-                not isinstance(findings, str)
-                or not findings.strip()
-            ):
-                raise ValueError(
-                    "Research findings are missing"
-                )
+            if not isinstance(findings, str) or not findings.strip():
+                raise ValueError("Research findings are missing")
 
-            # 2. Normalize feedback
+            # 2. Validate feedback
 
             if feedback is not None:
 
                 if isinstance(feedback, list):
-
                     feedback = "\n".join(
                         str(item).strip()
                         for item in feedback
@@ -60,11 +50,9 @@ class DeveloperAgent:
                     )
 
                 elif isinstance(feedback, str):
-
                     feedback = feedback.strip()
 
                 else:
-
                     raise ValueError(
                         "Feedback must be a string or list"
                     )
@@ -74,275 +62,233 @@ class DeveloperAgent:
                         "Revision feedback cannot be empty"
                     )
 
-            # 3. Build the appropriate prompt
+            # 3. Prepare compact context
 
-            if feedback is not None:
+            original_context = findings[:3000]
 
-                previous_solution = (
-                    self.previous_solution
-                    or "No previous proposal available."
-                )
+            revision_feedback = (
+                feedback[:2000]
+                if feedback is not None
+                else ""
+            )
 
-                prompt = f"""
+            is_revision = feedback is not None
+
+            # 4. Build development prompt
+
+            prompt = f"""
 You are AGENTRA's Software Developer Agent.
 
-Your job is to improve a software development proposal
-based on validation feedback.
+Generate a complete, technically accurate development
+proposal for the original user task.
 
-You must make actual technical improvements.
-Do not simply rewrite the same proposal.
+ORIGINAL TASK AND RESEARCH:
+{original_context}
 
-ORIGINAL RESEARCH:
+MANDATORY TECHNOLOGY STACK:
 
-{findings[:3500]}
+- Python
+- FastAPI
+- SQLite
+- SQLAlchemy
+- Pydantic
+- JWT authentication
+- bcrypt password hashing
+- Pytest
+- FastAPI TestClient
 
-PREVIOUS PROPOSAL:
-
-{previous_solution[:6500]}
-
-VALIDATION FEEDBACK:
-
-{feedback[:2500]}
-
-YOUR REVISION TASK:
-
-For EVERY issue in the feedback:
-
-1. Identify the exact problem.
-2. Identify the affected component.
-3. Explain the technical correction.
-4. Specify the expected application behavior.
-
-IMPORTANT ERROR-HANDLING REQUIREMENTS:
-
-For this student task management application,
-provide concrete implementation details for:
-
-A. DATABASE CONNECTION FAILURE
-
-Explain:
-- How connection timeouts are detected.
-- How a limited retry strategy works.
-- What happens when the database remains unavailable.
-- How the API responds when data cannot be retrieved.
-
-B. DATABASE TRANSACTION FAILURE
-
-Explain:
-- Which operations need transactions.
-- How Sequelize transactions are used.
-- How rollback prevents partial updates.
-- Why unsafe operations must not be blindly retried.
-
-C. AUTHENTICATION FAILURE
-
-Explain:
-- How invalid credentials are rejected.
-- How JWT signatures and expiration are checked.
-- What happens when a token is missing or expired.
-- Use HTTP 401 for unauthenticated requests.
-
-D. AUTHORIZATION FAILURE
-
-Explain:
-- How the authenticated user's identity is checked.
-- How task ownership is verified before updates or deletion.
-- Use HTTP 403 for authenticated users without permission.
-
-E. INPUT VALIDATION FAILURE
-
-Explain:
-- How Joi validates required fields and data types.
-- How invalid input is rejected before database operations.
-- Use HTTP 400 with a safe validation error response.
-
-F. API AND SERVICE FAILURE
-
-Explain:
-- How request timeouts are configured.
-- Which temporary failures can be retried.
-- How duplicate task creation is prevented where relevant.
-- What response is returned when a dependency is unavailable.
-
-API AND SERVICE FAILURE HANDLING:
-- Detect API request timeouts using a defined timeout configuration (for example, 5 seconds).
-- Use a limited retry strategy (maximum 2 retries) with a short delay for retryable failures.
-- Retry only safe or idempotent requests. Do not blindly retry operations that could create duplicate tasks.
-- If the external service remains unavailable, return HTTP 503 with a safe error response.
-- Handle gateway timeouts with HTTP 504 where appropriate.
-
-G. UNEXPECTED EXCEPTIONS
-
-Explain:
-- How Express centralized error middleware works.
-- How unexpected exceptions are logged.
-- How HTTP 500 responses avoid exposing internal details.
-- How database connections and other resources are released.
-
-H. LOGGING
-
-Explain:
-- What information is logged.
-- How sensitive information such as passwords and tokens
-  is excluded from logs.
-
-TECHNICAL RULES:
-
-- Use the existing technology stack unless a change is necessary.
-- Prefer a modular monolithic architecture for this application.
-- Do not introduce unnecessary microservices.
-- Use concrete actions rather than vague promises.
-- Do not invent successful test results.
-- Do not claim that code has been implemented or executed.
-
-REVISION QUALITY CHECK:
-
-Before returning your answer, verify internally:
-
-1. Every feedback issue has a corresponding correction.
-2. The corrections contain implementation details.
-3. Appropriate HTTP responses are specified.
-4. Error handling is consistent with the architecture.
-5. The revised proposal does not repeat generic explanations.
-
-OUTPUT FORMAT:
-
-1. Solution Overview
-2. Architecture
-3. Technology Stack
-4. Core Components
-5. Implementation Steps
-6. Reliability and Error Handling
-7. Security
-8. Feedback Resolution
-9. Expected Output
-
-FEEDBACK RESOLUTION:
-
-For each issue, state:
-- Original issue.
-- Technical correction.
-- Affected component.
-- Expected behavior after correction.
-
-Return the COMPLETE revised proposal.
-"""
-
-            else:
-
-                prompt = f"""
-You are AGENTRA's Software Developer Agent.
-
-Create a complete and practical software development
-proposal using the supplied research.
-
-RESEARCH:
-
-{findings[:4000]}
+Do not replace these technologies.
 
 APPLICATION REQUIREMENTS:
 
-Build a reliable student task management application
-supporting:
+Build a secure task management REST API supporting:
 
 - User registration and login.
-- Secure authentication.
-- Task creation.
-- Task editing.
-- Task deletion.
-- Task deadlines.
-- Persistent database storage.
-- Individual user task ownership.
+- JWT authentication.
+- Task creation, retrieval, updating and deletion.
+- User-specific task ownership.
+- Pydantic validation.
+- SQLAlchemy database operations.
+- SQLite persistence.
+- Atomic database transactions and rollback.
+- Centralized error handling.
+- Automated tests.
+
+REQUIRED ENDPOINTS:
+
+POST /auth/register
+POST /auth/login
+GET /tasks
+POST /tasks
+GET /tasks/{{task_id}}
+PUT /tasks/{{task_id}}
+DELETE /tasks/{{task_id}}
+GET /health
 
 ARCHITECTURE:
 
-Prefer a modular monolithic architecture.
+Use a modular monolithic Python application.
 
-Explain:
-- Frontend.
-- Backend.
-- API communication.
-- Database.
-- Authentication middleware.
-- Validation middleware.
-- Centralized error handling.
+Explain the responsibilities of:
+- FastAPI application and routers.
+- SQLite configuration.
+- SQLAlchemy models and sessions.
+- Pydantic schemas.
+- Authentication and authorization dependencies.
+- Task ownership verification.
+- Centralized exception handling.
+- Automated tests.
 
-TECHNOLOGY SELECTION:
+PROJECT STRUCTURE:
 
-Choose an appropriate stack.
+Include:
+main.py
+database.py
+models.py
+schemas.py
+auth.py
+dependencies.py
+routers/
+tests/
 
-A possible stack is:
+IMPLEMENTATION STEPS:
 
-Frontend:
-React.js.
-
-Backend:
-Node.js and Express.js.
-
-Database:
-PostgreSQL.
-
-ORM:
-Sequelize.js.
-
-Validation:
-Joi.
-
-Authentication:
-JWT.
-
-Explain the purpose of each technology.
+Explain project setup, database configuration,
+model and schema creation, authentication,
+CRUD implementation, error handling and testing.
 
 RELIABILITY AND ERROR HANDLING:
 
-Explain concrete handling for:
+Section 6 MUST contain all seven headings below,
+written exactly as shown.
 
-1. Database connection failures.
-2. Transaction rollback.
-3. Invalid credentials and expired tokens.
-4. Unauthorized task access.
-5. Invalid and missing inputs.
-6. API timeouts and unavailable dependencies.
-7. Unexpected application exceptions.
-8. Secure logging and safe error responses.
-9. Resource cleanup.
+Do not merely repeat the headings.
+Give concrete procedures, mechanisms and outcomes
+under every heading.
 
-For every relevant failure:
+### DATABASE CONNECTION FAILURE
 
-- Explain what fails.
-- Explain how it is detected.
-- Explain the technical action.
-- Explain the expected response.
+Explain:
+- How SQLAlchemy detects connection failures.
+- How connection timeouts are configured and handled.
+- Maximum 2 retries for appropriate transient failures.
+- Retry delays and when retries must stop.
+- How the application fails safely.
+- When HTTP 503 is returned.
 
-Use appropriate HTTP status codes:
+### DATABASE TRANSACTION FAILURE
 
-400: Invalid input.
-401: Unauthenticated request.
-403: Unauthorized access.
-404: Resource not found.
-500: Unexpected server error.
-503: Service temporarily unavailable.
+Explain:
+- How SQLAlchemy transactions are started.
+- When session.commit() is performed.
+- How session.rollback() handles failures.
+- How partial updates are prevented.
+- How sessions and connections are closed in finally
+  blocks or equivalent context-managed cleanup.
+
+### AUTHENTICATION FAILURE
+
+Explain:
+- How invalid credentials are detected.
+- How missing and malformed JWTs are rejected.
+- How token signatures are verified.
+- How token expiration is checked.
+- How HTTP 401 responses are returned safely.
+
+### AUTHORIZATION FAILURE
+
+Explain:
+- How the authenticated user's identity is obtained.
+- How the task owner ID is compared with the authenticated
+  user's ID before every read, update or delete.
+- How unauthorized access is prevented.
+- How HTTP 403 responses are handled.
+
+### INPUT VALIDATION FAILURE
+
+Explain:
+- How Pydantic validates request bodies and parameters.
+- How required fields, data types and field constraints
+  are checked before database operations.
+- How invalid input is rejected.
+- How HTTP 422 responses are returned.
+
+### API AND SERVICE FAILURE
+
+Explain:
+- How request and database operation timeouts are detected.
+- How bounded retries are applied only to safe operations.
+- How duplicate operations and repeated writes are prevented.
+- How HTTP 503 and 504 responses are handled.
+
+### UNEXPECTED EXCEPTIONS
+
+Explain:
+- How centralized FastAPI exception handlers catch
+  unexpected exceptions.
+- How full exception details and stack traces are logged
+  on the server using Python logging.
+- How API users receive a generic HTTP 500 response
+  without internal paths, SQL, secrets or stack traces.
+- How database sessions, connections and other open
+  resources are released using finally blocks or
+  context managers, including when exceptions occur.
 
 SECURITY:
 
-Explain password hashing, JWT validation,
-authorization, input validation and data protection.
+Explain secure bcrypt password hashing, JWT signature
+verification, token expiration, authorization,
+ownership checks, input validation, environment-based
+secret management and safe API responses.
 
-IMPLEMENTATION:
+LOGGING:
 
-Provide realistic development steps.
+Explain:
+- Python logging configuration.
+- Appropriate log levels.
+- Exception logging with diagnostic details.
+- Exclusion of passwords, JWT tokens and secrets.
+- Separation of internal diagnostic logs from API responses.
 
-TESTING:
+TEST STRATEGY:
 
-Describe unit, integration and failure-handling tests.
+Describe tests using Pytest, FastAPI TestClient and
+an isolated SQLite test database.
 
-GENERAL RULES:
+Cover:
+- Registration and login.
+- Invalid credentials and expired JWTs.
+- All task CRUD operations.
+- User ownership and authorization.
+- Invalid and missing input.
+- Database connection failures.
+- Transaction rollback.
+- Unexpected exceptions.
+- Safe error responses.
+- Resource cleanup.
 
-- Keep architecture practical.
-- Avoid unnecessary infrastructure.
-- Explain technical decisions.
-- Do not use vague error-handling statements.
-- Never claim code was executed or tested.
+REVISION FEEDBACK:
+
+{(
+    "THIS IS A REVISION. Resolve every item in the feedback:\n"
+    + revision_feedback
+    + "\n\nMANDATORY REVISION ACTIONS:\n"
+    "1. Explicitly explain how authenticated user identity "
+    "and task ownership are verified before accessing data.\n"
+    "2. Explain Pydantic validation before database operations "
+    "and the resulting HTTP 422 response.\n"
+    "3. Explain server-side exception logging with stack traces.\n"
+    "4. Explicitly state that stack traces and internal details "
+    "are never returned to API users.\n"
+    "5. Explain how sessions, connections and open resources "
+    "are released even after unexpected exceptions.\n"
+    "6. Address every additional issue in the feedback.\n"
+    "7. Rewrite the complete proposal, not just the missing "
+    "paragraphs. Preserve the mandatory technology stack.\n"
+    "8. Do not claim that a heading alone resolves an issue."
+    if is_revision
+    else "This is the initial proposal."
+)}
 
 OUTPUT FORMAT:
 
@@ -353,39 +299,60 @@ OUTPUT FORMAT:
 5. Implementation Steps
 6. Reliability and Error Handling
 7. Security
-8. Expected Output
+8. Feedback Resolution (include only for revisions)
+9. Expected Output
 
+FINAL QUALITY CHECK:
+
+Before responding, verify:
+
+1. All mandatory technologies are included.
+2. All required endpoints are covered.
+3. Authentication and task ownership are explained.
+4. All seven error-handling headings are present.
+5. Every heading has concrete technical procedures.
+6. Transaction rollback is explained.
+7. Resource cleanup after exceptions is explained.
+8. Internal details are excluded from API responses.
+9. Logging is explained.
+10. Tests cover normal and failure cases.
+11. No alternative technology stack is introduced.
+
+Do not claim implementation or successful testing.
 Return the complete proposal.
 """
 
-            # 4. Send request to Groq
-            result = {
-                "response": generate_text(
-                    prompt=prompt,
-                    model=self.model,
-                    temperature=0.1,
-                    max_tokens=5000 if feedback is not None else 1800,
-                    timeout=900,
-                    json_mode=False
-                )
-            }
+            # 5. Generate proposal
 
-            solution = result.get(
-                "response", ""
-            ).strip()
+            response = generate_text(
+                prompt=prompt,
+                model=self.model,
+                temperature=0.1,
+                max_tokens=4096,
+                timeout=900,
+                json_mode=False,
+                reasoning_effort="low"
+            )
+
+            solution = (
+                response.strip()
+                if isinstance(response, str)
+                else ""
+            )
 
             if not solution:
                 raise RuntimeError(
                     "AI returned an empty development proposal"
                 )
+            stack_issues = validate_technology_stack(solution)
 
-            if result.get("done") is False:
-
+            if stack_issues:
                 raise RuntimeError(
-                    "Developer response was truncated"
+                    "Developer generated an invalid technology stack: "
+                    + " ".join(stack_issues)
                 )
 
-            # 5. Save successful proposal
+            # 6. Save successful proposal
 
             self.previous_solution = solution
             self.status = "success"
@@ -394,7 +361,7 @@ Return the complete proposal.
                 "agent": self.name,
                 "research_input": findings,
                 "solution": solution,
-                "revision": feedback is not None,
+                "revision": is_revision,
                 "status": "success",
                 "error": None,
                 "model": self.model

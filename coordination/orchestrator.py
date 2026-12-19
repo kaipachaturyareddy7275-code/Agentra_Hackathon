@@ -21,6 +21,14 @@ class MultiAgentCoordinator:
         self.max_revision_attempts = 3
         self.max_evaluation_attempts = 2
 
+        self.required_technologies = [
+            "Python",
+            "FastAPI",
+            "SQLite",
+            "SQLAlchemy",
+            "Pydantic"
+        ]
+
     def run_workflow(
         self,
         task,
@@ -61,13 +69,26 @@ class MultiAgentCoordinator:
             print("\n========== EVALUATION REPORT ==========")
             print(report)
 
-            workflow_id = save_workflow(result)
+            try:
 
-            result["workflow_id"] = workflow_id
+                workflow_id = save_workflow(result)
 
-            print("\n========== FINAL STATUS ==========")
-            print(result["status"].upper())
-            print("WORKFLOW ID:", workflow_id)
+                result["workflow_id"] = workflow_id
+
+                print("\n========== FINAL STATUS ==========")
+                print(result["status"].upper())
+                print("WORKFLOW ID:", workflow_id)
+
+            except Exception as error:
+
+                result["workflow_id"] = None
+                result["workflow_save_error"] = str(error)
+
+                print("\n========== DATABASE SAVE ERROR ==========")
+                print(str(error))
+
+                print("\n========== FINAL STATUS ==========")
+                print(result["status"].upper())
 
             return result
 
@@ -187,7 +208,54 @@ class MultiAgentCoordinator:
                 failed_agent="Researcher Agent"
             )
 
-        # 4. INITIAL DEVELOPMENT
+        # 4. PRESERVE ORIGINAL TASK AND ARCHITECTURE REQUIREMENTS
+
+        development_context = dict(research)
+
+        original_findings = research["findings"]
+
+        development_context["findings"] = f"""
+ORIGINAL USER TASK:
+{task}
+
+MANDATORY TECHNOLOGY REQUIREMENTS:
+
+The implementation MUST use:
+- Python
+- FastAPI
+- SQLite
+- SQLAlchemy
+- Pydantic
+
+Do not replace these technologies with:
+- Express
+- PostgreSQL
+- Sequelize
+- MongoDB
+- Mongoose
+- Joi
+
+The original user task takes priority over assumptions
+or alternative technologies suggested during research.
+
+RESEARCH FINDINGS:
+
+{original_findings}
+
+DEVELOPMENT INSTRUCTIONS:
+
+1. Follow the original task completely.
+2. Preserve all mandatory technologies.
+3. Use the research findings to guide implementation.
+4. Include functional requirements and architecture.
+5. Explain security and input validation.
+6. Explain database transactions and rollback.
+7. Include concrete error-handling strategies.
+8. Include reliability and testing strategies.
+9. Do not silently substitute the required architecture.
+"""
+
+        # 5. INITIAL DEVELOPMENT
 
         metrics.record_execution("Developer")
 
@@ -198,7 +266,9 @@ class MultiAgentCoordinator:
 
         try:
 
-            development = self.developer.execute(research)
+            development = self.developer.execute(
+                development_context
+            )
 
         except Exception as error:
 
@@ -240,7 +310,7 @@ class MultiAgentCoordinator:
                 failed_agent="Developer Agent"
             )
 
-        # 5. REVIEW AND TEST FEEDBACK LOOP
+        # 6. REVIEW AND TEST FEEDBACK LOOP
 
         review = None
         testing = None
@@ -249,9 +319,8 @@ class MultiAgentCoordinator:
         final_status = "failed"
 
         feedback = None
-        testing = None
 
-        # Initial proposal + maximum three revisions
+        # Initial proposal + maximum three revisions.
 
         for cycle in range(
             1,
@@ -265,7 +334,7 @@ class MultiAgentCoordinator:
             feedback = None
             testing = None
 
-            # 5A. REVIEW PHASE
+            # 6A. REVIEW PHASE
 
             review = None
 
@@ -345,6 +414,7 @@ class MultiAgentCoordinator:
                     break
 
                 feedback = review.get("feedback")
+                failed_agent = "Reviewer Agent"
 
                 log(
                     "Reviewer",
@@ -369,7 +439,7 @@ class MultiAgentCoordinator:
                     "Proposal approved"
                 )
 
-                # 5B. TESTING PHASE
+                # 6B. TESTING PHASE
 
                 testing = None
 
@@ -432,11 +502,27 @@ class MultiAgentCoordinator:
 
                 if testing.get("status") == "success":
 
-                    if testing.get("passed") is not True:
+                    checks = testing.get("checks")
+
+                    valid_checks = (
+                        isinstance(checks, dict)
+                        and set(checks.keys())
+                        == self.tester.required_checks
+                        and all(
+                            checks[key] is True
+                            for key in self.tester.required_checks
+                        )
+                    )
+
+                    if (
+                        testing.get("passed") is not True
+                        or not valid_checks
+                    ):
 
                         log(
                             "Coordinator",
-                            "Inconsistent tester approval"
+                            "Inconsistent tester approval: "
+                            "not all required checks passed"
                         )
 
                         failed_agent = "Tester Agent"
@@ -483,6 +569,8 @@ class MultiAgentCoordinator:
                         + "\n".join(str(issue) for issue in issues)
                     )
 
+                    failed_agent = "Tester Agent"
+
                     log(
                         "Tester",
                         "Proposal rejected; revision required",
@@ -511,7 +599,7 @@ class MultiAgentCoordinator:
                 failed_agent = "Reviewer Agent"
                 break
 
-            # 5C. CHECK REVISION LIMIT
+            # 6C. CHECK REVISION LIMIT
 
             if cycle > self.max_revision_attempts:
 
@@ -531,7 +619,7 @@ class MultiAgentCoordinator:
 
                 break
 
-            # 5D. DEVELOPER REVISION
+            # 6D. DEVELOPER REVISION
 
             metrics.record_revision()
             metrics.record_execution("Developer")
@@ -544,7 +632,7 @@ class MultiAgentCoordinator:
             try:
 
                 development = self.developer.execute(
-                    research,
+                    development_context,
                     feedback=str(feedback)
                 )
 
@@ -588,13 +676,14 @@ class MultiAgentCoordinator:
                 break
 
             solution = revised_solution
+            failed_agent = None
 
             log(
                 "Developer",
                 "Revised proposal generated successfully"
             )
 
-        # 6. FINAL WORKFLOW RESULT
+        # 7. FINAL WORKFLOW RESULT
 
         result = {
             "task": task,

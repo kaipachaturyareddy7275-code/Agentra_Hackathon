@@ -64,14 +64,16 @@ RULES:
 - Give useful information for implementation.
 - Keep the report concise.
 """
+
             result = {
                 "response": generate_text(
                     prompt=prompt,
                     model=self.model,
                     temperature=0.2,
-                    max_tokens=550,
+                    max_tokens=2048,
                     timeout=180,
-                    json_mode=False
+                    json_mode=False,
+                    reasoning_effort="low"
                 )
             }
 
