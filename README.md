@@ -56,6 +56,9 @@ The Streamlit dashboard provides the user interface for interacting with AGENTRA
 
 AGENTRA follows a coordinated multi-agent architecture in which each agent performs a specialized responsibility.
 
+<img width="1536" height="1024" alt="AGENTRA Multi-Agent Workflow Architecture" src="https://github.com/user-attachments/assets/35fbbda6-0d7a-41e4-8093-2d51678be216" />
+
+
 ### Agents and Components
 
 1. **Researcher Agent**
