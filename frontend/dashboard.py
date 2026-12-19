@@ -9,13 +9,46 @@ sys.path.insert(0, str(ROOT_DIR))
 import streamlit as st
 import pandas as pd
 
-from database.db import (
-    get_all_workflows,
-    get_workflow_statistics,
-    delete_workflow
-)
+import json
+import os
+import urllib.error
+import urllib.request
 
-from coordination.orchestrator import MultiAgentCoordinator
+API_BASE_URL = os.getenv(
+    "AGENTRA_API_URL",
+    "http://127.0.0.1:8000"
+).rstrip("/")
+
+
+def api_request(method, path, payload=None, timeout=30):
+    data = None
+    headers = {}
+
+    if payload is not None:
+        data = json.dumps(payload).encode("utf-8")
+        headers["Content-Type"] = "application/json"
+
+    request = urllib.request.Request(
+        f"{API_BASE_URL}{path}",
+        data=data,
+        headers=headers,
+        method=method
+    )
+
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            body = response.read().decode("utf-8")
+            return json.loads(body) if body else {}
+    except urllib.error.HTTPError as error:
+        detail = error.read().decode("utf-8", errors="replace")
+        raise RuntimeError(
+            f"Backend API returned HTTP {error.code}: {detail[:500]}"
+        ) from error
+    except urllib.error.URLError as error:
+        raise RuntimeError(
+            f"Could not connect to AGENTRA backend at {API_BASE_URL}: "
+            f"{error.reason}"
+        ) from error
 
 # -----------------------------------------
 # PAGE CONFIGURATION
@@ -248,8 +281,22 @@ hr {
 # LOAD DATABASE
 # -----------------------------------------
 
-workflows = get_all_workflows()
-stats = get_workflow_statistics()
+try:
+    workflows = api_request("GET", "/api/workflows")
+    stats = api_request("GET", "/api/workflows/stats")
+    if not isinstance(workflows, list):
+        workflows = []
+except Exception as error:
+    workflows = []
+    stats = {
+        "total_workflows": 0,
+        "completed_workflows": 0,
+        "failed_workflows": 0,
+        "total_retries": 0,
+        "total_revisions": 0,
+        "average_execution_time": 0
+    }
+    st.error(f"Backend connection issue: {error}")
 
 total = stats["total_workflows"] or 0
 completed = stats["completed_workflows"] or 0
@@ -359,8 +406,12 @@ if run_workflow:
     else:
         try:
             with st.spinner("AGENTRA agents are processing your task..."):
-                coordinator = MultiAgentCoordinator()
-                result = coordinator.run_workflow(clean_task)
+                result = api_request(
+                    "POST",
+                    "/api/workflows",
+                    {"task": clean_task},
+                    timeout=1200
+                )
 
             st.session_state["latest_result"] = result
             st.rerun()
@@ -608,7 +659,15 @@ elif page == "Database Management":
         if st.button("DELETE WORKFLOW", type="primary"):
 
             if confirm:
-                deleted = delete_workflow(selected_id)
+                try:
+                    delete_result = api_request(
+                        "DELETE",
+                        f"/api/workflows/{selected_id}"
+                    )
+                    deleted = delete_result.get("deleted", False)
+                except Exception as error:
+                    st.error(f"Could not delete workflow: {error}")
+                    deleted = False
 
                 if deleted:
                     st.success(
