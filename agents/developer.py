@@ -74,6 +74,27 @@ class DeveloperAgent:
 
             is_revision = feedback is not None
 
+            revision_instructions = (
+                "THIS IS A REVISION. Resolve every item in the feedback:\n"
+                + revision_feedback
+                + "\n\nMANDATORY REVISION ACTIONS:\n"
+                "1. Explicitly explain how authenticated user identity "
+                "and task ownership are verified before accessing data.\n"
+                "2. Explain Pydantic validation before database operations "
+                "and the resulting HTTP 422 response.\n"
+                "3. Explain server-side exception logging with stack traces.\n"
+                "4. Explicitly state that stack traces and internal details "
+                "are never returned to API users.\n"
+                "5. Explain how sessions, connections and open resources "
+                "are released even after unexpected exceptions.\n"
+                "6. Address every additional issue in the feedback.\n"
+                "7. Rewrite the complete proposal, not just the missing "
+                "paragraphs. Preserve the mandatory technology stack.\n"
+                "8. Do not claim that a heading alone resolves an issue."
+                if is_revision
+                else "This is the initial proposal."
+            )
+
             # 4. Build development prompt
 
             prompt = f"""
@@ -269,26 +290,7 @@ Cover:
 
 REVISION FEEDBACK:
 
-{(
-    "THIS IS A REVISION. Resolve every item in the feedback:\n"
-    + revision_feedback
-    + "\n\nMANDATORY REVISION ACTIONS:\n"
-    "1. Explicitly explain how authenticated user identity "
-    "and task ownership are verified before accessing data.\n"
-    "2. Explain Pydantic validation before database operations "
-    "and the resulting HTTP 422 response.\n"
-    "3. Explain server-side exception logging with stack traces.\n"
-    "4. Explicitly state that stack traces and internal details "
-    "are never returned to API users.\n"
-    "5. Explain how sessions, connections and open resources "
-    "are released even after unexpected exceptions.\n"
-    "6. Address every additional issue in the feedback.\n"
-    "7. Rewrite the complete proposal, not just the missing "
-    "paragraphs. Preserve the mandatory technology stack.\n"
-    "8. Do not claim that a heading alone resolves an issue."
-    if is_revision
-    else "This is the initial proposal."
-)}
+{revision_instructions}
 
 OUTPUT FORMAT:
 
