@@ -14,10 +14,16 @@ import os
 import urllib.error
 import urllib.request
 
-API_BASE_URL = os.getenv(
-    "AGENTRA_API_URL",
-    "http://127.0.0.1:8000"
-).rstrip("/")
+try:
+    API_BASE_URL = st.secrets.get(
+        "AGENTRA_API_URL",
+        os.getenv("AGENTRA_API_URL", "http://127.0.0.1:8000")
+    ).rstrip("/")
+except Exception:
+    API_BASE_URL = os.getenv(
+        "AGENTRA_API_URL",
+        "http://127.0.0.1:8000"
+    ).rstrip("/")
 
 
 def api_request(method, path, payload=None, timeout=30):
